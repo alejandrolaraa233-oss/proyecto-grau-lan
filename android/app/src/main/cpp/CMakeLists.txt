@@ -22,8 +22,8 @@ find_library(dl-lib dl)
 
 include(FetchContent)
 
-// Hooking sin dependencia externa: `hook_gles.cpp` interpone `glDrawElements`
-// y resuelve la original con dlopen/dlsym. No root, no ptrace, no Dobby.
+# Hooking sin dependencia externa: `hook_gles.cpp` interpone `glDrawElements`
+# y resuelve la original con dlopen/dlsym. No root, no ptrace, no Dobby.
 
 FetchContent_Declare(
     imgui
