@@ -5,7 +5,6 @@
 
 #include <GLES2/gl2ext.h>
 
-#include "dobby.h"
 #include "render_cube.hpp"
 
 #define LOG_TAG "GrauLAN-Hook"
@@ -14,20 +13,36 @@
 static glDrawElements_t orig_glDrawElements = nullptr;
 static bool hooked = false;
 
-static void hooked_glDrawElements(GLenum mode, GLsizei count, GLenum type, const void* indices) {
-    orig_glDrawElements(mode, count, type, indices);
-    drawRemoteCubes(orig_glDrawElements);
+static void* resolveOriginalGlDrawElements() {
+    void* addr = nullptr;
+
+    void* handle = dlopen("libGLESv2.so", RTLD_NOW);
+    if (handle) addr = dlsym(handle, "glDrawElements");
+
+    if (!addr) {
+        handle = dlopen("libGLESv3.so", RTLD_NOW);
+        if (handle) addr = dlsym(handle, "glDrawElements");
+    }
+    if (!addr) addr = dlsym(RTLD_DEFAULT, "glDrawElements");
+
+    // Evitar autollamada si el linker resuelve nuestra propia interposición.
+    if (addr == (void*)&glDrawElements) addr = nullptr;
+    return addr;
+}
+
+// Interposición no-root: si el linker resuelve esta función antes que libGLESv2,
+// ejecuta el render original y dibuja cubos remotos.
+extern "C" void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void* indices) {
+    if (!orig_glDrawElements) orig_glDrawElements = (glDrawElements_t)resolveOriginalGlDrawElements();
+
+    if (orig_glDrawElements) orig_glDrawElements(mode, count, type, indices);
+    if (orig_glDrawElements) drawRemoteCubes(orig_glDrawElements);
 }
 
 void installGlDrawElementsHook() {
     if (hooked) return;
 
-    void* addr = DobbySymbolResolver("libGLESv2.so", "glDrawElements");
-    if (!addr) addr = DobbySymbolResolver("libGLESv3.so", "glDrawElements");
-    if (!addr) addr = dlsym(RTLD_DEFAULT, "glDrawElements");
-    if (!addr) addr = (void*)&glDrawElements;
-
-    int ret = DobbyHook(addr, (void*)&hooked_glDrawElements, (void**)&orig_glDrawElements);
-    hooked = (ret == 0);
-    LOGI("glDrawElements hook=%d addr=%p", hooked, addr);
+    orig_glDrawElements = (glDrawElements_t)resolveOriginalGlDrawElements();
+    hooked = true;
+    LOGI("glDrawElements interposition ready orig=%p", (void*)orig_glDrawElements);
 }

@@ -22,12 +22,8 @@ find_library(dl-lib dl)
 
 include(FetchContent)
 
-FetchContent_Declare(
-    Dobby
-    GIT_REPOSITORY https://github.com/jmpews/Dobby.git
-    GIT_TAG latest
-)
-FetchContent_MakeAvailable(Dobby)
+// Hooking sin dependencia externa: `hook_gles.cpp` interpone `glDrawElements`
+// y resuelve la original con dlopen/dlsym. No root, no ptrace, no Dobby.
 
 FetchContent_Declare(
     imgui
@@ -52,6 +48,5 @@ target_link_libraries(grau_lan PRIVATE
     ${android-lib}
     ${log-lib}
     ${dl-lib}
-    dobby
     imgui
 )
